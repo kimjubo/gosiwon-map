@@ -17,3 +17,9 @@
 
 서울시 고시원 정보, 소방청 다중이용업소 목록, 상가정보, 인천소방본부·부평·계양·강서·서대문 고시원 현황, 웹 검색.
 경계와 전화 일부: Overture Maps Foundation, © OpenStreetMap contributors.
+
+## 카카오 실시간 옵션
+
+기본은 꺼짐. 켜면 고른 시군구의 고시원을 카카오맵에서 그때 불러오고 저장하지 않는다.
+`kakao-key.js`에 카카오 JavaScript 키를 넣어야 동작한다. REST API 키나 Admin 키는 넣지 말 것.
+카카오 개발자 사이트에서 JavaScript SDK 도메인에 `https://kimjubo.github.io`를 등록하고 카카오맵 사용을 켜야 한다.

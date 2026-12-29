@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>전국 고시원 3D 지도</title>
+<meta name="claude:search" content="전국 고시원·고시텔을 3D 지도로 보는 인터랙티브 지도. 전국에서는 시군구마다 고시원 수만큼 붉은 기둥이 서고, 시도와 시군구를 누르면 건물 하나하나가 나온다. 이름·동네 검색, 전화·상태 필터, 주소와 출처, 소방청 집계 대비 수집률을 보여준다. 청록 바다 위 흰 땅 모습. 고시원 찾기, 고시텔 목록, 숙소 디렉터리.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=IBM+Plex+Sans+KR:wght@400;600&display=swap">
+<style>
+:root{color-scheme:light dark;--sea:light-dark(#0e7480,#07343b);--land:light-dark(#f4f8f5,#c3d3cf);--none:light-dark(#9cc4c3,#3f6a6c);--side:light-dark(#b9d3cf,#7d9c99);--bg:light-dark(#fff,#0d2226);--ink:light-dark(#10282c,#eef6f5);--sub:light-dark(#486166,#a5bfc0);--line:light-dark(#d3dfdf,#264349);--red:#e5432a;--yel:#ffc62e;--gone:#7d8a8c;--link:light-dark(#0b5f69,#7fd6dd)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--sea);color:var(--ink);font:16px/1.5 "IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;overflow:hidden;display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,380px)}
+main{overflow:hidden;display:grid;grid-template-rows:auto minmax(0,1fr)}
+#map{position:relative;overflow:hidden}
+#view{position:absolute;inset:0;touch-action:none;cursor:grab}#view canvas{display:block}
+header{color:#fff;padding:18px 20px 12px;background:var(--sea)}
+h1{font:400 clamp(32px,4.4vw,52px)/1.05 "Black Han Sans","Apple SD Gothic Neo",sans-serif;margin:0}
+header p{margin:6px 0 0;font-size:15px}
+button,select,input{font:inherit;color:inherit}
+.lab{position:absolute;left:0;top:0;border:0;background:none;color:#10282c;font-weight:600;font-size:14px;line-height:1.15;padding:2px;cursor:pointer;text-align:center;white-space:nowrap;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 5px #fff}
+.lab b{display:block;font-size:17px}.lab.off{visibility:hidden}
+#tip{position:absolute;left:0;top:0;background:#10282c;color:#fff;padding:5px 10px;font-size:14px;border-radius:4px;pointer-events:none;white-space:nowrap;visibility:hidden;z-index:3}
+#tools{position:absolute;right:20px;bottom:18px;display:flex;gap:8px}
+#tools button{min-height:44px;min-width:44px;padding:0 14px;border:0;border-radius:4px;background:#fff;color:#10282c;font-weight:600;cursor:pointer}
+aside{background:var(--bg);display:flex;flex-direction:column;overflow:hidden}
+form{padding:16px 16px 12px;border-bottom:1px solid var(--line);display:grid;gap:10px}
+input,select{height:44px;width:100%;border:1px solid var(--sub);border-radius:4px;background:var(--bg);padding:0 12px;font-size:16px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:thin;padding:3px 0 6px}
+.chips button{flex:1 0 auto;min-height:44px;padding:0 7px;border:1px solid var(--sub);border-radius:4px;background:none;font-size:14px;cursor:pointer}
+.chips i{display:inline-block;width:11px;height:14px;margin-right:6px;vertical-align:-2px}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+#key{margin:0;font-size:14px}#key i{display:inline-block;width:11px;height:14px;margin:0 5px 0 8px;vertical-align:-2px}#key i:first-child{margin-left:0}
+#n{margin:0;font-size:14px;color:var(--sub)}
+#list{overflow-y:auto;flex:1;overscroll-behavior:contain}
+.row{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;padding:11px 16px;cursor:pointer}
+.row:hover{background:color-mix(in srgb,var(--line) 45%,transparent)}
+.row strong{display:flex;justify-content:space-between;gap:10px}.row strong span:last-child{flex:none;font-weight:400}
+.row small{display:block;font-size:14px;color:var(--sub)}
+.bar{display:block;height:9px;background:var(--line);margin:5px 0 3px}.bar i{display:block;height:100%;background:var(--red);max-width:100%}
+#gap,#about{padding:14px 16px;font-size:14px;border-bottom:1px solid var(--line)}#gap:empty{display:none}
+#gap .wide{display:block;min-height:44px;margin-top:8px;padding:0 14px;border:1px solid var(--sub);border-radius:4px;background:none;cursor:pointer}
+#more{display:block;width:calc(100% - 32px);margin:14px 16px;min-height:44px;border:1px solid var(--sub);border-radius:4px;background:none;cursor:pointer}
+#about p{margin:0 0 8px}#about summary{cursor:pointer;font-weight:600;font-size:15px;min-height:32px}
+#card{padding:16px;overflow-y:auto;flex:1}
+[hidden]{display:none!important}
+#card h2{font:400 30px/1.1 "Black Han Sans","Apple SD Gothic Neo",sans-serif;margin:14px 0 4px;overflow-wrap:anywhere}
+#card .pr{font-size:24px;font-weight:600;margin:12px 0 2px}
+#card dl{margin:14px 0;display:grid;grid-template-columns:76px minmax(0,1fr);gap:9px 10px}
+#card dt{color:var(--sub);font-size:14px;padding-top:1px}#card dd{margin:0;overflow-wrap:anywhere}
+#card .bt{min-height:44px;border:1px solid var(--sub);background:none;border-radius:4px;padding:0 14px;cursor:pointer}
+#card .w{background:var(--yel);color:#231a00;padding:10px 12px;border-radius:4px;margin:12px 0}
+a{color:var(--link)}#card p a{display:inline-block;padding:8px 14px 8px 0}
+@media(max-width:680px){body{grid-template-columns:minmax(0,1fr);grid-template-rows:50% 50%}header{padding:12px 16px 8px}header p{font-size:14px}#tools{right:16px;bottom:12px}form{padding:12px 16px 8px}.lab{font-size:13px}.lab b{font-size:15px}}
+</style></head><body>
+<main><header><h1>전국 고시원 지도</h1><p id="sum">지도를 불러오는 중</p></header>
+<div id="map"><div id="view"></div><div id="labs"></div><div id="tip"></div>
+<div id="tools"><button id="up" type="button">전국</button><button id="in" type="button" aria-label="확대">＋</button><button id="out" type="button" aria-label="축소">－</button></div></div></main>
+<aside><form id="f"><input id="q" type="search" placeholder="이름, 동네, 도로명" aria-label="검색" autocomplete="off">
+<div class="two"><select id="sido" aria-label="시도"></select><select id="gu" aria-label="시군구"></select></div>
+<div class="chips" id="chips"></div><p id="n" aria-live="polite"></p><p id="key" hidden><i style="background:var(--red)"></i>공공데이터에 있음 <i style="background:var(--yel)"></i>재확인 필요 <i style="background:var(--gone)"></i>폐업·휴업</p></form>
+<div id="list"><div id="gap"></div><div id="rows"></div><button id="more" type="button" hidden>더 보기</button>
+<details id="about"><summary>이 자료에 대해</summary>
+<p>빠진 곳이 있다. 서울은 서울시 고시원 목록(2025년 12월, 5,180곳)을 기준으로 거의 다 모았다. 다른 시도는 소방청 집계(2026년 12월)가 기준이고, 경기가 가장 많이 비어 있다. 막대는 유사 시설을 뺀 비율이다. 지난 기록과 이름이 바뀌어 두 번 잡힌 곳이 섞여 100%를 넘기도 하고, 실제로는 이보다 낮을 수 있다.</p><p>서울은 소방청 집계(8,161곳)와 서울시 집계(2024년 5,115곳)가 크게 다르다. 서울시 쪽을 따랐다.</p>
+<p>합친 자료: 서울시 고시원 정보(2025.12), 소방청 다중이용업소 목록(2025.9), 상가정보(2026.9), 인천소방본부 명단(2026.10), 부평·계양·강서·서대문 고시원 현황. 경북·서울·경기는 웹 검색도 더했다.</p>
+<p>공공데이터에는 전화번호와 월세가 없다. 전화는 공개 지도 데이터나 웹에서 찾은 것만 있고, 전화로 확인한 것은 아니다. 대부분 검색 결과에 나온 번호라 네 곳 중 한 곳쯤은 틀리거나 바뀌었을 수 있다.</p>
+<p>건물 높이는 고시원이 있는 가장 높은 층이다. 층을 모르면 2층으로 그렸다. 가까운 건물은 겹치지 않게 벌려 놓았으니 길 찾기는 주소로 할 것.</p>
+<p>유사는 이름만으로 고시원인지 확실하지 않은 곳이다. 대학 기숙사, 법인, 이름으로 판단할 수 없는 상가 기록은 뺐다.</p>
+<p>경계와 전화 일부: Overture Maps Foundation, © OpenStreetMap contributors.</p></details></div>
+<div id="card" hidden></div></aside>
+<script src="three.min.js"></script><script src="OrbitControls.js"></script>
+<script>
+{
+const OFF={"서울": 5180, "전남광주": 183, "부산": 292, "대구": 307, "인천": 897, "대전": 302, "울산": 239, "세종": 12, "경기": 3371, "강원": 29, "충북": 157, "충남": 338, "전북": 241, "경북": 79, "경남": 342, "제주": 6};
+const BASE=s=>s==='서울'?'서울시 목록':'소방청 집계',$=i=>document.getElementById(i),el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e},nf=n=>n.toLocaleString('ko-KR');
+const css=v=>{const e=el('i');e.style.color=`var(${v})`;document.body.append(e);const c=getComputedStyle(e).color;e.remove();return new THREE.Color(c)},lin=c=>(typeof c==='string'?new THREE.Color(c):c.clone()).convertSRGBToLinear();
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const SRC={S:['서울시 고시원 정보','https://www.data.go.kr/data/15030030/fileData.do'],F:['소방청 다중이용업소','https://www.data.go.kr/data/15083979/fileData.do'],C:['상가정보','https://www.data.go.kr/data/15083033/fileData.do'],I:['부평·계양 고시원 현황','https://www.data.go.kr/data/15126429/fileData.do'],N:['인천소방본부 명단','https://www.data.go.kr/data/15105805/fileData.do'],D:['구 고시원 현황'],O:['Overture 지도 데이터(전화)','https://overturemaps.org']};
+const ST={확인:'공공데이터에 있음',엇갈림:'영업·폐업 기록이 엇갈림',옛기록:'지난 기록에만 있음',웹:'웹에서만 확인',폐업:'폐업 기록',휴업:'휴업 기록',용도변경:'용도변경 기록'};
+const gone=d=>d.st==='폐업'||d.st==='휴업'||d.st==='용도변경',won=d=>(d.p[0]===d.p[1]?d.p[0]:d.p.join('~'))+'만원';
+const F={tel:0,ok:0,own:0,gone:0};
+[['ok','공공데이터'],['gone','폐업 포함'],['tel','전화 있음'],['own','유사 빼기']].forEach(([k,t,c])=>{const b=el('button');b.type='button';b.id='c-'+k;b.setAttribute('aria-pressed','false');if(c){const i=el('i');i.style.background=`var(${c})`;b.append(i)}b.append(t);b.onclick=()=>{F[k]^=1;b.setAttribute('aria-pressed',!!F[k]);apply()};$('chips').append(b)});
+$('f').onsubmit=e=>e.preventDefault();
+let all=0,D=[],M=[],SD=[],vis=[],by=[],sel=null,lim=60,sido='',gu=-1;
+// 1단위 = 10km
+const X=x=>(x-127.7)*8.9,Z=y=>-(y-36)*11.1;
+let R,scene,cam,ctl,dirty=true,fly=null,land=[],bars,blds=[],labs=[],tex;
+const world=new Map();
+function setup(){
+ R=new THREE.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,2));R.outputEncoding=THREE.sRGBEncoding;$('view').append(R.domElement);
+ scene=new THREE.Scene();cam=new THREE.PerspectiveCamera(38,1,.1,500);ctl=new THREE.OrbitControls(cam,R.domElement);ctl.enableDamping=!calm;ctl.maxPolarAngle=1.3;ctl.minDistance=.03;ctl.maxDistance=200;ctl.screenSpacePanning=false;ctl.addEventListener('change',()=>dirty=true);ctl.addEventListener('start',()=>fly=null);
+ scene.add(new THREE.HemisphereLight(0xffffff,0x8fb5b5,.5));const s=new THREE.DirectionalLight(0xfff4e2,.5);s.position.set(-60,90,40);scene.add(s);
+ const c=document.createElement('canvas');c.width=128;c.height=64;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,128,64);g.fillStyle='#23383c';for(let i=0;i<3;i++)g.fillRect(14+i*38,16,24,30);tex=new THREE.CanvasTexture(c);tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.encoding=THREE.sRGBEncoding;tex.anisotropy=4;
+ M.forEach((m,i)=>{const grp=new THREE.Group(),mat=[new THREE.MeshLambertMaterial(),new THREE.MeshLambertMaterial()],lm=new THREE.LineBasicMaterial();
+  m.p.forEach(p=>{const pts=r=>r.map(([x,y])=>new THREE.Vector2(X(x),-Z(y))),s=new THREE.Shape(pts(p[0]));p.slice(1).forEach(r=>s.holes.push(new THREE.Path(pts(r))));const g=new THREE.ExtrudeGeometry(s,{depth:1,bevelEnabled:false});g.rotateX(-Math.PI/2);const o=new THREE.Mesh(g,mat);o.userData.i=i;grp.add(o);
+   grp.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(p[0].map(([x,y])=>new THREE.Vector3(X(x),1.01,Z(y)))),lm))});scene.add(grp);land.push({grp,mat,lm})});
+ const bx=new THREE.BoxGeometry(1,1,1);bx.translate(0,.5,0);bars=new THREE.InstancedMesh(bx,new THREE.MeshLambertMaterial(),M.length);bars.frustumCulled=false;scene.add(bars)}
+function level(){return gu>=0?2:sido?1:0}
+function drawBars(){const t=new THREE.Object3D(),h0=level()?6/Math.max(...M.map((m,i)=>m.s===sido?by[i].length:0),1):9/Math.max(...by.map(a=>a.length),1),sp=level()?span(M.map((m,i)=>i).filter(i=>M[i].s===sido)):60,w=level()?Math.min(.34,sp*.03):.36;
+ M.forEach((m,i)=>{const n=by[i].length,on=level()<2&&n&&(!sido||m.s===sido);t.position.set(X(m.x),1,Z(m.y));t.scale.set(on?w:0,on?Math.max(.06,n*h0*(level()?sp/22:1)):0,on?w:0);t.updateMatrix();bars.setMatrixAt(i,t.matrix)});bars.instanceMatrix.needsUpdate=true;bars.material.color.copy(lin('#e5432a'))}
+const box=(is)=>{let a=1e9,b=-1e9,c=1e9,d=-1e9;is.forEach(i=>M[i].p[0][0].forEach(([x,y])=>{x=X(x);y=Z(y);a=Math.min(a,x);b=Math.max(b,x);c=Math.min(c,y);d=Math.max(d,y)}));return[a,b,c,d]};
+const span=is=>{const[a,b,c,d]=box(is);return Math.max(b-a,d-c)};
+// 시군구 안 건물: 밀도에 맞춘 크기로, 겹치면 벌린다
+function place(i){if(world.has(i))return world.get(i);const A=D.filter(d=>d.i===i),xs=A.map(d=>X(d.x)).sort((a,b)=>a-b),zs=A.map(d=>Z(d.y)).sort((a,b)=>a-b),q=(a,k)=>a[Math.floor((a.length-1)*k)]??0;
+ const w=Math.max(q(xs,.95)-q(xs,.05),.1),h=Math.max(q(zs,.95)-q(zs,.05),.1),s=Math.min(.05,Math.max(.003,Math.sqrt(w*h/Math.max(A.length,1))*.24)),g=s*1.35;
+ A.forEach((d,k)=>{d.X=X(d.x)+Math.cos(k*2.4)*s*.05;d.Z=Z(d.y)+Math.sin(k*2.4)*s*.05});
+ for(let it=0;it<70;it++){const H=new Map();let mv=0;A.forEach(d=>{const k=Math.floor(d.X/g)+','+Math.floor(d.Z/g);(H.get(k)||H.set(k,[]).get(k)).push(d)});
+  A.forEach(a=>{const u=Math.floor(a.X/g),v=Math.floor(a.Z/g);for(let p=-1;p<2;p++)for(let o=-1;o<2;o++)for(const b of H.get((u+p)+','+(v+o))||[]){if(a===b)continue;const x=a.X-b.X,z=a.Z-b.Z,r=Math.hypot(x,z)||1e-6;if(r<g){const m=(g-r)/2/r;a.X+=x*m;a.Z+=z*m;b.X-=x*m;b.Z-=z*m;mv=1}}});if(!mv)break}
+ const v={s,A};world.set(i,v);return v}
+function drawBlds(){blds.forEach(b=>{scene.remove(b);b.geometry.dispose();b.material.forEach(m=>m.dispose());b.dispose()});blds=[];if(gu<0)return;const{s}=place(gu),L=by[gu],T=new Map();
+ L.forEach(d=>{const f=Math.min(d.f||2,14);(T.get(f)||T.set(f,[]).get(f)).push(d)});const t=new THREE.Object3D(),r=lin('#e5432a'),y=lin('#ffc62e'),g=lin('#7d8a8c'),k=lin('#10282c');
+ T.forEach((a,f)=>{const h=s*(.36*f+.1),G=new THREE.BoxGeometry(s,h,s);G.translate(0,h/2,0);const uv=G.attributes.uv;for(let i=0;i<uv.count;i++)uv.setY(i,uv.getY(i)*f);const side=new THREE.MeshLambertMaterial({map:tex}),top=new THREE.MeshLambertMaterial(),m=new THREE.InstancedMesh(G,[side,side,top,top,side,side],a.length);m.frustumCulled=false;m.userData.a=a;
+  a.forEach((d,i)=>{const z=d===sel?1.5:1;t.position.set(d.X,0,d.Z);t.scale.set(z,z,z);t.updateMatrix();m.setMatrixAt(i,t.matrix);m.setColorAt(i,d===sel?k:gone(d)?g:d.st==='확인'?r:y)});scene.add(m);blds.push(m)})}
+function paint(){if(!R)return;const S=css('--side'),L=lin(css('--land')),N=lin(css('--none')),Y=lin('#ffe9a6');scene.background=css('--sea');
+ land.forEach((l,i)=>{const on=by[i]?.length;l.mat[0].color.copy(gu===i?Y:gu>=0||!sido||M[i].s===sido?(on?L:N):N);l.mat[1].color.copy(lin(S));l.lm.color.copy(lin(S))});drawBars();drawBlds();mkLabs();dirty=true}
+function mkLabs(){const A=[];if(level()===0)SD.forEach(s=>{const is=M.map((m,i)=>i).filter(i=>M[i].s===s),c=is.reduce((a,i)=>a+by[i].length,0);let x=0,z=0,w=0;is.forEach(i=>{const k=Math.min(by[i].length,60)+1;x+=X(M[i].x)*k;z+=Z(M[i].y)*k;w+=k});A.push({t:s,c,x:x/w,z:z/w,f:()=>open(s,-1)})});
+ else if(level()===1)M.forEach((m,i)=>m.s===sido&&A.push({t:m.n,c:by[i].length,x:X(m.x),z:Z(m.y),f:()=>open(sido,i)}));
+ else{const g=new Map();by[gu].forEach(d=>{const k=(d.a.match(/[가-힣]+\d*[동리가읍면](?=\s|$)/)||[])[0];if(k){const o=g.get(k)||g.set(k,{t:k,c:0,x:0,z:0}).get(k);o.c++;o.x+=d.X;o.z+=d.Z}});g.forEach(o=>{o.x/=o.c;o.z/=o.c;o.f=()=>go(o.x,o.z,place(gu).s*28,.75);A.push(o)})}
+ A.sort((a,b)=>b.c-a.c);labs=A.slice(0,60);$('labs').replaceChildren(...labs.map(l=>{const b=el('button',l.t,'lab');b.type='button';b.append(el('b',nf(l.c)));b.onclick=l.f;l.b=b;l.w=0;return b}))}
+function go(x,z,dist,a){const t=new THREE.Vector3(x,0,z),p=new THREE.Vector3(x,Math.sin(a)*dist,z+Math.cos(a)*dist);if(calm){ctl.target.copy(t);cam.position.copy(p);dirty=true}else fly={t0:performance.now(),a:ctl.target.clone(),b:t,c:cam.position.clone(),d:p}}
+function focus(){const as=Math.min(1,cam.aspect);if(level()===2){const{A}=place(gu),L=by[gu].length?by[gu]:A;if(!L.length){const m=M[gu];return go(X(m.x),Z(m.y),3/as,.85)}const xs=L.map(d=>d.X).sort((a,b)=>a-b),zs=L.map(d=>d.Z).sort((a,b)=>a-b),q=(a,k)=>a[Math.floor((a.length-1)*k)],a=q(xs,.03),b=q(xs,.97),c=q(zs,.03),d=q(zs,.97);return go((a+b)/2,(c+d)/2,Math.max(.5,Math.max(b-a,(d-c)*1.1)*1.75)/as,.8)}
+ if(level()===1){const[a,b,c,d]=box(M.map((m,i)=>i).filter(i=>M[i].s===sido));return go((a+b)/2,(c+d)/2,Math.max(b-a,(d-c)*1.1)*1.7/as,.95)}
+ go(1.2,5,Math.max(92,72/as),.98)}
+function open(s,i){sido=s;gu=i;sel=null;$('sido').value=s;fillGu();lim=60;apply();focus()}
+function fillGu(){const n=i=>D.reduce((a,d)=>a+(d.i===i&&!gone(d)),0);$('gu').replaceChildren(new Option(sido?sido+' 전체':'시군구',-1),...(sido?M.map((m,i)=>[m.n,i]).filter(([,i])=>M[i].s===sido).map(([t,i])=>new Option(`${t} ${n(i)}`,i)):[]));$('gu').value=gu;$('gu').disabled=!sido;$('up').textContent=gu>=0?'← '+sido:sido?'← 전국':'전국'}
+const norm=s=>s.toLowerCase().replace(/[\s-]/g,'');
+function apply(){const q=norm($('q').value);by=M.map(()=>[]);const hit=D.filter(d=>(!q||d.h.includes(q))&&(!F.tel||d.t)&&(!F.ok||d.st==='확인')&&(!F.own||d.k==='고시원')&&(F.gone||!gone(d)));hit.forEach(d=>by[d.i].push(d));all=hit.length;if(gu>=0)place(gu);
+ vis=gu>=0?by[gu]:sido?hit.filter(d=>M[d.i].s===sido):hit;show(null,1);list();paint()}
+function list(){const q=$('q').value.trim(),lv=level();$('n').textContent=nf(vis.length)+'곳';$('key').hidden=lv<2;$('gap').textContent=vis.length?'':all&&lv?(lv===2?M[gu].n:sido)+'에는 없다. ':'맞는 곳이 없다. 조건을 줄여볼 것.';if(!vis.length&&all&&lv){const b=el('button',`전국에서 ${nf(all)}곳 보기`,'wide');b.type='button';b.onclick=()=>open('',-1);$('gap').append(b)}let r=[];
+ if(!q&&lv===0){const pure=!F.tel&&!F.ok&&!F.own&&!F.gone;r=SD.map(s=>{const c=M.reduce((a,m,i)=>a+(m.s===s?by[i].length:0),0),k=M.reduce((a,m,i)=>a+(m.s===s?by[i].filter(d=>d.k==='고시원').length:0),0),b=el('button',null,'row'),t=el('strong'),g=el('span',null,'bar'),i=el('i');b.type='button';t.append(el('span',s),el('span',nf(c)+'곳'));i.style.width=Math.min(100,k/OFF[s]*100)+'%';g.append(i);b.append(t);if(pure)b.append(g,el('small',`${BASE(s)} ${nf(OFF[s])}곳의 ${Math.round(k/OFF[s]*100)}%`));b.onclick=()=>open(s,-1);return b})}
+ else if(!q&&lv===1)r=M.map((m,i)=>[m,i]).filter(([m])=>m.s===sido).sort((a,b)=>by[b[1]].length-by[a[1]].length).map(([m,i])=>{const b=el('button',null,'row'),t=el('strong');b.type='button';t.append(el('span',m.n),el('span',nf(by[i].length)+'곳'));b.append(t);b.onclick=()=>open(sido,i);return b});
+ else r=vis.slice(0,lim).map(d=>{const b=el('button',null,'row'),t=el('strong');b.type='button';t.append(el('span',d.n),el('span',d.p?won(d):''));b.append(t,el('small',(lv<2?M[d.i].s+' '+M[d.i].n+' ':'')+d.a));const x=[d.t,d.st==='확인'?'':ST[d.st]].filter(Boolean).join(' · ');if(x)b.append(el('small',x));b.onclick=()=>pick(d);return b});
+ $('rows').replaceChildren(...r);$('more').hidden=!((q||lv===2)&&vis.length>lim)}
+$('more').onclick=()=>{lim+=100;list()};
+function show(d,quiet){sel=d;$('card').hidden=!d;$('list').hidden=!!d;$('f').hidden=!!d;if(d){const c=$('card'),m=M[d.i],ful=m.s+' '+m.n+' ';c.replaceChildren();c.scrollTop=0;
+ const bk=el('button','목록으로','bt');bk.type='button';bk.onclick=()=>show(null);c.append(bk,el('h2',d.n),el('div',[d.k,...(d.g||[])].join(' · ')));if(d.p)c.append(el('p','월 '+won(d),'pr'));
+ const w=[{엇갈림:'영업 기록과 폐업·휴업 기록이 함께 있다. 가기 전에 확인할 것.',옛기록:'지난 명단에만 있다. 최신 자료에서는 같은 이름을 찾지 못했다. 가기 전에 확인할 것.',웹:'공공데이터에 없고 웹에서만 찾은 곳이다. 가기 전에 확인할 것.'}[d.st]||(gone(d)?ST[d.st]+'이다. 가기 전에 확인할 것.':''),d.m].filter(Boolean).join(' ');if(w)c.append(el('p',w,'w'));
+ const l=el('dl'),host=u=>{try{return new URL(u).hostname.replace(/^www\./,'')}catch{return '웹'}},add=(k,v)=>{const x=el('dd');x.append(v);l.append(el('dt',k),x)};if(d.t){const a=el('a',d.t);a.href='tel:'+d.t;add('전화',a);if(d.yr)add('전화 출처',d.yr+'년 글')}else add('전화','미확인');add('상태',ST[d.st]);add('지번',ful+d.a);if(d.r)add('도로명',d.r);if(d.ft)add('층',/지/.test(d.ft)?d.ft:d.ft+(/층/.test(d.ft)?'':'층'));if(d.ar)add('영업장',`${nf(d.ar)}㎡ (약 ${nf(Math.round(d.ar/3.3))}평)`);if(d.ak)add('다른 이름',d.ak.join(', '));if(d.w){const a=el('a',d.w.replace(/^https?:\/\//,''));a.href=d.w;a.target='_blank';a.rel='noopener';add('웹사이트',a)}add('지도 위치',['번지 위치','이웃 번지','동·리 어림','시군구 어림'][d.q||0]);
+ const s=el('span');[...(d.u||[]).map(u=>[host(u),u]),...(d.l||[...(d.s||'')].map(k=>k==='D'?[SRC.D[0],'https://www.data.go.kr/data/'+({강서구:15077684,서대문구:15106927}[m.n]||15132526)+'/fileData.do']:SRC[k]))].forEach(([n,u],i)=>{if(i)s.append(', ');const a=el('a',n);a.href=u;a.target='_blank';a.rel='noopener';s.append(a)});add('출처',s);c.append(l);
+ const p=el('p');[['카카오맵에서 주소 보기','https://map.kakao.com/?q='+encodeURIComponent(ful+(d.r||d.a))],['네이버지도에서 이름 찾기','https://map.naver.com/p/search/'+encodeURIComponent(m.n+' '+d.n)]].forEach(([t,u])=>{const a=el('a',t);a.href=u;a.target='_blank';a.rel='noopener';p.append(a)});c.append(p);
+ const cp=(t,v)=>{const b=el('button',t,'bt');b.type='button';b.onclick=()=>navigator.clipboard.writeText(v).then(()=>b.textContent='복사됨',()=>b.textContent='복사 실패');c.append(b,' ')};if(d.t)cp('전화번호 복사',d.t);cp('주소 복사',ful+(d.r||d.a))}
+ if(!quiet&&R){drawBlds();dirty=true}}
+function pick(d){if(gu!==d.i){sido=M[d.i].s;gu=d.i;$('sido').value=sido;fillGu();apply()}show(d);go(d.X,d.Z,place(gu).s*26,.85)}
+function size(){const v=$('view'),w=v.clientWidth,h=v.clientHeight;if(!w||!h)return;R.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix();dirty=true}
+const rc=new THREE.Raycaster(),mp=new THREE.Vector2();
+function hit(e){const b=R.domElement.getBoundingClientRect();mp.set((e.clientX-b.left)/b.width*2-1,1-(e.clientY-b.top)/b.height*2);rc.setFromCamera(mp,cam);
+ const h=rc.intersectObjects([...blds,...(gu<0?[bars]:[]),...land.flatMap(l=>l.grp.children.filter(o=>o.isMesh))],false)[0];if(!h)return;if(h.object.userData.a)return{d:h.object.userData.a[h.instanceId]};return{i:h.object===bars?h.instanceId:h.object.userData.i}}
+function events(){let dn;const c=R.domElement;c.addEventListener('pointerdown',e=>dn=[e.clientX,e.clientY]);
+ c.addEventListener('click',e=>{if(!dn||Math.hypot(e.clientX-dn[0],e.clientY-dn[1])>6)return;const u=hit(e);if(!u)return;if(u.d)return pick(u.d);const m=M[u.i];if(u.i===gu)return;if(level()===0||(level()===1&&m.s!==sido))open(m.s,-1);else open(m.s,u.i)});
+ let last=0;c.addEventListener('pointermove',e=>{if(e.pointerType==='touch'||e.buttons||e.timeStamp-last<40)return;last=e.timeStamp;const u=hit(e),t=$('tip'),b=c.getBoundingClientRect();c.style.cursor=u?'pointer':'grab';if(u){t.textContent=u.d?u.d.n+(u.d.f?` · ${u.d.f}층`:''):`${M[u.i].s} ${M[u.i].n} ${nf(by[u.i].length)}곳`;t.style.visibility='visible';t.style.transform=`translate(${Math.min(e.clientX-b.left+14,b.width-t.offsetWidth-8)}px,${Math.max(4,e.clientY-b.top-38)}px)`}else t.style.visibility='hidden'});
+ c.addEventListener('pointerleave',()=>$('tip').style.visibility='hidden');
+ const zoom=k=>{const v=cam.position.clone().sub(ctl.target);v.setLength(Math.min(200,Math.max(.03,v.length()*k)));fly={t0:performance.now(),a:ctl.target.clone(),b:ctl.target.clone(),c:cam.position.clone(),d:ctl.target.clone().add(v)}};$('in').onclick=()=>zoom(.6);$('out').onclick=()=>zoom(1.6);
+ const ro=new ResizeObserver(size);ro.observe($('view'));matchMedia('(prefers-color-scheme:dark)').addEventListener('change',paint);const mo=new MutationObserver(paint);mo.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']})}
+$('up').onclick=()=>gu>=0?open(sido,-1):open('',-1);$('sido').onchange=e=>open(e.target.value,-1);$('gu').onchange=e=>open(sido,+e.target.value);
+let tm;$('q').oninput=()=>{clearTimeout(tm);tm=setTimeout(()=>{lim=60;apply()},180)};
+const v=new THREE.Vector3();
+function labels(){const w=$('view').clientWidth,h=$('view').clientHeight,T=$('tools'),used=[[T.offsetLeft,T.offsetTop,T.offsetWidth,T.offsetHeight]];
+ labs.forEach(l=>{if(!l.w){l.w=l.b.offsetWidth;l.h=l.b.offsetHeight}v.set(l.x,thick,l.z).project(cam);const r=[(v.x+1)/2*w-l.w/2,(1-v.y)/2*h+(level()<2?2:4),l.w,l.h],bad=v.z>1||r[0]<0||r[1]<0||r[0]+r[2]>w||r[1]+r[3]>h||used.some(o=>r[0]<o[0]+o[2]&&o[0]<r[0]+r[2]&&r[1]<o[1]+o[3]&&o[1]<r[1]+r[3]);l.b.classList.toggle('off',bad);if(!bad){used.push(r);l.b.style.transform=`translate(${r[0]}px,${r[1]}px)`}})}
+let thick=.4;
+function loop(now){requestAnimationFrame(loop);if(fly){const k=Math.max(0,Math.min(1,(now-fly.t0)/900)),e=1-(1-k)**3;ctl.target.lerpVectors(fly.a,fly.b,e);cam.position.lerpVectors(fly.c,fly.d,e);dirty=true;if(k>=1)fly=null}ctl.update();
+ if(dirty){dirty=false;const d=cam.position.distanceTo(ctl.target);thick=Math.min(.6,d*.009);land.forEach(l=>l.grp.scale.y=thick);bars.scale.y=1;bars.position.y=thick-1;blds.forEach(b=>b.position.y=thick);cam.near=d*.02;cam.far=d*12+60;cam.updateProjectionMatrix();R.render(scene,cam);labels()}}
+async function load(u,f){const r=await fetch(u);if(!r.ok)throw 0;const rd=r.body.getReader(),p=[];let n=0;for(;;){const{done,value}=await rd.read();if(done)break;p.push(value);n+=value.length;f&&f(n)}return JSON.parse(await new Blob(p).text())}
+Promise.all([load('korea-map.json'),load('gosiwon-korea.json',n=>$('sum').textContent=`자료를 불러오는 중 ${(n/1048576).toFixed(1)}MB`)]).then(([a,b])=>{M=a;D=b;SD=[...new Set(M.map(m=>m.s))];
+ D.forEach(d=>d.h=norm(M[d.i].s+M[d.i].n+d.n+d.a+(d.r||'')+(d.t||'')+(d.ak||[]).join('')));const A=D.filter(d=>!gone(d)),K=A.filter(d=>d.k==='고시원').length,T=Object.values(OFF).reduce((a,b)=>a+b),n=s=>A.reduce((c,d)=>c+(M[d.i].s===s),0);
+ $('sum').textContent=`${nf(A.length)}곳. 공식 집계 대비 약 ${Math.round(K/T*100)}%(유사 제외).`;
+ $('sido').append(new Option('전국',''),...SD.map(s=>new Option(`${s} ${nf(n(s))}`,s)));fillGu();
+ try{setup();size();events();cam.position.set(1.5,90,60);apply();focus();requestAnimationFrame(loop)}catch(e){console.error(e);R=null;apply();$('sum').textContent+=' 이 기기에서는 3D를 그릴 수 없어 목록만 보인다.'}
+}).catch(e=>{console.error(e);$('sum').textContent='자료를 불러오지 못했다. 새로고침할 것.'});
+}
+</script></body></html>
